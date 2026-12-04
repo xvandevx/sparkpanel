@@ -113,7 +113,9 @@ export class ExternalApiService {
     if (!sortKeys({ list, properties }).includes(sort)) throw new BadRequestException(`По «${sort}» не сортируют`);
     const property = properties.find((item) => item.code === sort);
 
-    const pageSize = query.pageSize ?? PAGE_SIZES[0];
+    // Без page и pageSize — все записи одним ответом; только page — страница по умолчанию
+    const isAll = query.page === undefined && query.pageSize === undefined;
+    const pageSize = isAll ? null : (query.pageSize ?? PAGE_SIZES[0]);
     const page = query.page ?? 1;
     const found = await this.records.select(list.listKey, {
       ...this.selectionOf(loaded, query.search, filters),
@@ -131,7 +133,7 @@ export class ExternalApiService {
       items: found.items.map((row) => this.recordOf(loaded, row, shown, context)),
       total: found.total,
       page,
-      pageSize,
+      pageSize: pageSize ?? found.total,
     };
   }
 

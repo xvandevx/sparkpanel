@@ -324,10 +324,16 @@ function listPaths(spec: SpecList, targets: ExpandTargets): Record<string, Schem
         tags: [tag],
         operationId: `${opId}_items`,
         summary: `${list.name} — записи`,
-        description: 'Страница записей со всеми свойствами. Отдаются только активные опубликованные записи.',
+        description:
+          'Записи со всеми свойствами. Отдаются только активные опубликованные записи. ' +
+          'Без `page` и `pageSize` — все записи одним ответом; с ними — страница.',
         parameters: [
           query('page', { type: 'integer', minimum: 1, default: 1 }, 'Номер страницы, с 1'),
-          query('pageSize', { type: 'integer', enum: [...PAGE_SIZES], default: PAGE_SIZES[0] }, 'Записей на странице'),
+          query(
+            'pageSize',
+            { type: 'integer', minimum: 1 },
+            `Записей на странице — сколько угодно. Не задан: с \`page\` — ${PAGE_SIZES[0]}, без \`page\` — все записи`,
+          ),
           query('search', { type: 'string' }, `Поиск: номер записи целиком, ${list.searchIn.join(', ')} — подстрокой`),
           ...filterParams(properties),
           query('sort', { type: 'string', enum: sortKeys(spec), default: 'sort' }, 'Поле или код свойства для сортировки'),
@@ -345,7 +351,7 @@ function listPaths(spec: SpecList, targets: ExpandTargets): Record<string, Schem
             items: { type: 'array', items: ref(list.schema) },
             total: { type: 'integer', description: 'Всего записей с учётом поиска и фильтра' },
             page: { type: 'integer' },
-            pageSize: { type: 'integer' },
+            pageSize: { type: 'integer', description: 'Записей на странице; без пагинации — сколько отдано' },
           },
         }),
       },

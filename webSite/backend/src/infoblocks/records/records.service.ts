@@ -84,7 +84,8 @@ interface SqlSource extends SqlTable {
  */
 export interface Selection {
   page: number;
-  pageSize: number;
+  /** Записей на странице; null — все записи (внешнее API без пагинации) */
+  pageSize: number | null;
   search: string;
   searchIn: string[];
   filters: RecordFilter[];
@@ -544,12 +545,14 @@ export class RecordsService {
     parts: SqlParts,
     columns: string,
     page: number,
-    pageSize: number,
+    pageSize: number | null,
   ): Promise<{ raw: Record<string, unknown>[]; total: number }> {
-    const offset = (page - 1) * pageSize;
+    // pageSize null — все записи, без LIMIT
+    const offset = pageSize === null ? 0 : (page - 1) * pageSize;
+    const limit = pageSize === null ? '' : ` LIMIT ${Number(pageSize)} OFFSET ${Number(offset)}`;
     const raw = await this.query(
       `SELECT ${columns}, COUNT(*) OVER () AS "$total" FROM ${parts.from}${parts.joins}` +
-        ` WHERE ${parts.where} ORDER BY ${parts.orderBy} LIMIT ${Number(pageSize)} OFFSET ${Number(offset)}`,
+        ` WHERE ${parts.where} ORDER BY ${parts.orderBy}${limit}`,
       parts.replacements,
     );
     if (raw.length > 0) return { raw, total: Number(raw[0].$total) };
@@ -581,8 +584,8 @@ export class RecordsService {
     return pageRecords(
       sorted,
       {
-        page: selection.page,
-        pageSize: selection.pageSize,
+        page: selection.pageSize === null ? 1 : selection.page,
+        pageSize: selection.pageSize ?? Math.max(sorted.length, 1),
         search: selection.search,
         searchIn: selection.searchIn,
         sort: selection.sort === null ? null : 'field' in selection.sort ? selection.sort.field : SORT_VALUE,

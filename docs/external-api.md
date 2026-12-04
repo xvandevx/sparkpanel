@@ -68,7 +68,7 @@ WHERE externalId IS NOT NULL` — пустые не мешают друг дру
 
 | Метод | Параметры | Ответ |
 |-------|-----------|-------|
-| `GET …/items` | `page`, `pageSize` (20/50/100), `search`, `filter[код]`, `sort`, `order`, `parentId` (номер или `root`), `expand`, `domain` | `{ items, total, page, pageSize }` |
+| `GET …/items` | `page`, `pageSize` (любое целое ≥ 1; без `page` и `pageSize` — все записи одним ответом, только с `page` — по 20), `search`, `filter[код]`, `sort`, `order`, `parentId` (номер или `root`), `expand`, `domain` | `{ items, total, page, pageSize }` |
 | `GET …/items/{idOrCode}` | `expand`, `domain` | запись; 404 |
 | `GET …/items/external/{externalId}` | `expand`, `domain` | запись по внешнему ID; 404 |
 | `GET …/properties` | — | `[{ code, name, hint, type, isMultiple, isMultiDomain, options? }]` |

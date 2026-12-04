@@ -1,6 +1,5 @@
 import { Type } from 'class-transformer';
 import { Allow, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, MaxLength, Min } from 'class-validator';
-import { PAGE_SIZES } from '../../infoblocks/records/records-page';
 
 /**
  * Параметры запросов внешнего API. В Swagger панели их нет: внешнее API
@@ -44,9 +43,11 @@ export class ExternalItemsQueryDto extends ExternalFacetsQueryDto {
   @Min(1)
   page?: number;
 
+  /** Записей на странице — сколько угодно; без `page` и `pageSize` — все записи одним ответом */
   @IsOptional()
   @Type(() => Number)
-  @IsIn(PAGE_SIZES as unknown as number[])
+  @IsInt()
+  @Min(1)
   pageSize?: number;
 
   @IsOptional()
