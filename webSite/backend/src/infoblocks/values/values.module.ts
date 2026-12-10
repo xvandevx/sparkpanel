@@ -8,6 +8,7 @@ import { PropertyValue } from './property-values.model';
 import { PropertyValuesService } from './property-values.service';
 import { InfoblockRecord } from './record.model';
 import { InfoblockValuesController } from './values.controller';
+import { WebhookEventsModule } from '../webhooks/events/webhook-events.module';
 
 /**
  * Значения свойств записей: что заполнено в самих записях. Отдельно
@@ -21,6 +22,7 @@ import { InfoblockValuesController } from './values.controller';
     SequelizeModule.forFeature([InfoblockRecord, PropertyValue, Files, Domains]),
     InfoblockSettingsModule,
     HistoryModule,
+    WebhookEventsModule,
   ],
   controllers: [InfoblockValuesController],
   providers: [PropertyValuesService],

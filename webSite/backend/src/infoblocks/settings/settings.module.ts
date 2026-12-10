@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { WebhookEventsModule } from '../webhooks/events/webhook-events.module';
 import { SequelizeModule } from '@nestjs/sequelize';
 import { HistoryModule } from '../history/history.module';
 import { InfoblockColumn } from './columns/column.model';
@@ -63,6 +64,7 @@ import { InfoblockSettingsService } from './settings.service';
       InfoblockDraft,
     ]),
     HistoryModule,
+    WebhookEventsModule,
   ],
   controllers: [
     InfoblockSettingsController,

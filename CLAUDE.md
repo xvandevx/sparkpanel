@@ -47,8 +47,8 @@ aiAdmin/
 
 | Слой | Живое | В `to_delete/` |
 |------|-------|----------------|
-| backend | `auth`, `users`, `infoblocks/` (`pages`, `history`, `settings`, `values`, `drafts`, `backups`, `files`, `storages`, `domains`, `roles`, `products`, `forms`, `contents`), `settings`, `backups`, `storage`, `external-api`, `mcp` | `domains` (прежняя схема), `forms` (прежняя схема), `infoblocks` (сами списки) |
-| frontend | «Главная», «Страницы», «Контент» (типы и их элементы), «Файлы», «Товары» (с «Категориями»), «Пользователи» (с «Ролями»), «Настройки» (с «Доменами», «API» и «MCP») | остальные экраны, старый редактор контента и общий слой формы, «Обратная связь» (`to_delete/feedback/`) |
+| backend | `auth`, `users`, `infoblocks/` (`pages`, `history`, `settings`, `values`, `drafts`, `backups`, `files`, `storages`, `domains`, `roles`, `products`, `forms`, `contents`, `webhooks`), `settings`, `backups`, `storage`, `external-api`, `mcp` | `domains` (прежняя схема), `forms` (прежняя схема), `infoblocks` (сами списки) |
+| frontend | «Главная», «Страницы», «Контент» (типы и их элементы), «Файлы», «Товары» (с «Категориями»), «Пользователи» (с «Ролями»), «Настройки» (с «Доменами», «API», «Веб-хуками» и «MCP») | остальные экраны, старый редактор контента и общий слой формы, «Обратная связь» (`to_delete/feedback/`) |
 
 Таблицы в базе от парковки не исчезают: модели просто не зарегистрированы, данные
 инфоблоков, форм прежней схемы (`forms`, `form_fields`) и доменов прежней схемы (`domains`)
@@ -278,7 +278,7 @@ Swagger на `/api/docs`.
 - **Один модуль = одна фича:** `<feature>/{model, dto, service, controller, module}`. PK — `SERIAL`
   (порядковый номер: он виден в админке и в адресе страницы), дерево — плоское через
   `parentId` + `sort`, а не вложенный `children[]`. **«Сортировка» (`sort`)** — стандартное
-  поле каждого списка редактора, кроме файлов: `INTEGER NOT NULL`, по умолчанию 500,
+  поле каждого списка редактора, кроме файлов и веб-хуков: `INTEGER NOT NULL`, по умолчанию 500,
   в DTO — общий декоратор `SortField()` (`infoblocks/record-sort.ts`; `null` — «не прислали»).
 - **Auth:** вход по email и паролю (`auth/`): `POST /api/auth/login` → JWT, `GET /api/auth/me` —
   текущий пользователь по токену. **Локально — вход без пароля** под главным администратором:
@@ -433,7 +433,10 @@ Swagger на `/api/docs`.
   в одном месте — `infoblocks/settings/properties/system-properties.ts`, по виду списка;
   при старте сервера их сверяет с базой `SystemPropertiesService`. **Общие списки**
   (`isShared`: `users`, `roles`, `domains`, `forms`, `form-fields`, `storages`) держат настройки одни на сайт (владелец `0`), а списки
-  `isRootOnly` правит только `root` (`ListEditGuard` на контроллерах настроек и значений).
+  `isRootOnly` правит только `root` (`ListEditGuard` на контроллерах настроек и значений),
+  а `isPrivate` (`webhooks`: в карточке открыт секрет) — ещё и читает только `root`
+  (тот же гард, он стоит и на странице записей). У системного «Списка» бывают варианты
+  (`options` в перечне) — сверка заводит их по коду.
   **Символьный код записей** («Обязательный», «Обязательный и уникальный») проверяет
   и сервер: сервисы списков с кодом зовут `assertRecordCode` (`settings/record-code.ts`)
   при создании и правке — `400` пустой, `409` повтор.
@@ -498,6 +501,23 @@ Swagger на `/api/docs`.
   панели; поля и свойства — две транзакции, не легли свойства — запись откатывается вручную.
   Запись по номеру, коду и внешнему ID ищется запросом по индексу (`record-lookup.service.ts`).
   Подробности — [`docs/external-api.md`](docs/external-api.md).
+- **Веб-хуки:** модуль `infoblocks/webhooks/` — панель сама сообщает сайтам об изменениях
+  контента. Хуки — список редактора (`infoblock_webhooks`, `/api/infoblocks/webhooks`,
+  ключ `webhooks`, `isPrivate`, только root): своё — название, активность, «Попыток»
+  и «Интервал между попытками, с»; адрес, секрет (обычная строка, пустой сервер
+  заполняет сам), «Списки», «Типы контента», «События» — системные свойства. **Очередь**
+  `webhook_events` — свой модуль без зависимостей (`events/`), строка на правку пишется
+  в транзакции правки: из `HistoryService.record` (общая точка страниц, товаров,
+  категорий, элементов контента — до проверки «журнал выключен»), из доменов и файлов
+  (журнала нет), публикации черновика, правки свойств списка (`properties`) и
+  восстановления копии (`reset`). **Отправщик** (`WebhookDispatcherService`) раз в секунду
+  собирает для каждого включённого хука все новые события по его подписке в одну
+  доставку и шлёт `POST`: тело — номера записей по разделу внешнего API
+  (`{"/catalog/products": [128]}`), без типа события и полей; подпись
+  `X-SparkPanel-Signature` — HMAC-SHA256 секретом от `timestamp.тело`; ответ 2xx за 10 с,
+  иначе повтор по правилам хука. У хука отметка `lastEventId`, события, забранные всеми,
+  удаляются; доставки (`webhook_deliveries`, `/api/infoblocks/webhooks/deliveries`:
+  страница, повтор, очистка) — сутки. Подробности — [`docs/webhooks.md`](docs/webhooks.md).
 - **MCP:** модуль `mcp/` — сервер MCP для ИИ-ассистентов, `POST /api/mcp` (Streamable HTTP
   без сессий, JSON-RPC написан руками, без SDK), по личному токену `spm_…` в
   `Authorization: Bearer` (`@Public()` + `McpTokenGuard`). Ассистент работает **от имени
@@ -639,7 +659,7 @@ pages/ → components/ → logic/ → redux/ → api/ → src/generated/
   Подробности — [`docs/files.md`](docs/files.md).
 - **Настройки.** `components/settings/` + `logic/settings/` — пункт меню с подменю
   «Настройки сайта» (`/admin/settings`), «Хранилища» (`/admin/settings/storages`),
-  «Домены» (`/admin/settings/domains`), «API» и «MCP» (ниже) и «Резервные копии» (`/admin/settings/backups`,
+  «Домены» (`/admin/settings/domains`), «API», «Веб-хуки» и «MCP» (ниже) и «Резервные копии» (`/admin/settings/backups`,
   `components/settings/backups/` + `logic/siteBackups/`; пункт только у root —
   `isRootOnly` у подпункта в `config/navigation.ts`).
   «Настройки сайта» — вкладка «Общие»: название сайта, выбор хранилища для новых
@@ -658,6 +678,13 @@ pages/ → components/ → logic/ → redux/ → api/ → src/generated/
   ключ — один раз в окне создания), «Документация» — спецификация с сервера во встроенном
   Scalar (`@scalar/api-reference-react`, только в браузере, стили — его `style.css`).
   Подробности — [`docs/external-api.md`](docs/external-api.md).
+- **Веб-хуки.** `components/settings/webhooks/` + `logic/webhooks/` — «Настройки → Веб-хуки»
+  (`/admin/settings/webhooks`, только root): вкладка «Хуки» — список на новом редакторе
+  контента (`WebhookList`, как «Хранилища», без журнала, сортировки и выгрузки) с плашкой
+  и кнопкой «Сбросить кеш на всех сайтах»; «Доставки» — свой журнал всех хуков за сутки
+  (`DeliveryLog`): отбор по хуку и виду, «Повторить ошибки», «Очистить», у ошибки —
+  «Отправить ещё раз», строка раскрывается в тело, заголовки и ответ. Подробности —
+  [`docs/webhooks.md`](docs/webhooks.md).
 - **MCP.** `components/settings/mcp/` + `logic/mcp/` — «Настройки → MCP»
   (`/admin/settings/mcp`, всем): «Подключение» — адрес, правила и готовый текст для
   Claude Code / Claude Desktop / Cursor; «Токены» — личные токены одной таблицей с создателем
@@ -670,7 +697,7 @@ pages/ → components/ → logic/ → redux/ → api/ → src/generated/
 `/admin/contents` (плюс вложенный `/[contentId]`),
 `/admin/files` (плюс вложенный `/[sectionId]`),
 `/admin/products` (плюс вложенный `/categories`), `/admin/users` (плюс вложенный `/roles`)
-и `/admin/settings` (плюс вложенные `/storages`, `/domains`, `/api`, `/mcp` и `/backups`) (реализованы), `/admin/mail` — заглушка.
+и `/admin/settings` (плюс вложенные `/storages`, `/domains`, `/api`, `/webhooks`, `/mcp` и `/backups`) (реализованы), `/admin/mail` — заглушка.
 
 Зависимости только вниз. Ключевое:
 

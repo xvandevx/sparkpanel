@@ -8,6 +8,7 @@ import {
   OnApplicationBootstrap,
   forwardRef,
 } from '@nestjs/common';
+import { WebhookEventsService } from '../../webhooks/events/webhook-events.service';
 import { InjectConnection, InjectModel } from '@nestjs/sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import { QueryTypes, Transaction, UniqueConstraintError } from 'sequelize';
@@ -61,6 +62,8 @@ export class InfoblockPropertiesService implements OnApplicationBootstrap {
     @Inject(forwardRef(() => InfoblockSettingsService))
     private readonly settingsService: InfoblockSettingsService,
     @InjectConnection() private readonly sequelize: Sequelize,
+    // Поменяли свойства списка — хукам, что подписаны на «Изменение свойств списка»
+    private readonly webhookEvents: WebhookEventsService,
   ) {}
 
   /** Свойства убранных типов — прочь: показать и сохранить их всё равно нечем. */
@@ -203,6 +206,7 @@ export class InfoblockPropertiesService implements OnApplicationBootstrap {
           [{ ...property, options, id: row.id, position, isFilled: false }],
           transaction,
         );
+        await this.webhookEvents.propertiesChanged(listKey, transaction);
         return saved;
       } catch (error) {
         if (error instanceof UniqueConstraintError) {
@@ -284,6 +288,7 @@ export class InfoblockPropertiesService implements OnApplicationBootstrap {
         [{ ...property, options, id: row.id, position: row.position, isFilled }],
         transaction,
       );
+      await this.webhookEvents.propertiesChanged(listKey, transaction);
       return saved;
     });
   }
@@ -301,6 +306,7 @@ export class InfoblockPropertiesService implements OnApplicationBootstrap {
       assertNotSystem(row);
       await this.assertNotOptionsSource(row.id, transaction);
       await row.destroy({ transaction });
+      await this.webhookEvents.propertiesChanged(listKey, transaction);
     });
   }
 

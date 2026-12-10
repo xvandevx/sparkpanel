@@ -35,6 +35,7 @@ import { InfoblockDraft } from '../drafts/draft.model';
 import { parentError, reparentAfterRemove } from './records-tree';
 import { PropertyValue } from './property-values.model';
 import { InfoblockRecord } from './record.model';
+import { WebhookEventsService } from '../webhooks/events/webhook-events.service';
 
 /** Ключ родителя в снимке журнала: совпадает с полем формы «Родитель». */
 const PARENT_SNAPSHOT_KEY = 'tree.parentId';
@@ -87,6 +88,7 @@ export class PropertyValuesService implements OnApplicationBootstrap {
     private readonly settingsService: InfoblockSettingsService,
     private readonly linkTargets: LinkTargetsService,
     private readonly historyService: HistoryService,
+    private readonly webhookEvents: WebhookEventsService,
   ) {}
 
   /**
@@ -609,7 +611,11 @@ export class PropertyValuesService implements OnApplicationBootstrap {
     author: HistoryAuthor,
     transaction: Transaction,
   ): Promise<void> {
-    if (!list.entity) return;
+    // Без журнала (домены) правка свойств уходит в веб-хуки отсюда; с журналом — из него
+    if (!list.entity) {
+      await this.webhookEvents.recordChanged({ listKey: list.key, recordId, action: 'update' }, transaction);
+      return;
+    }
 
     const latest = await this.historyService.findLatest(list.entity, recordId);
     await this.historyService.record({

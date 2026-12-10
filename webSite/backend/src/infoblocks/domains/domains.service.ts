@@ -11,6 +11,7 @@ import { listMaxDepth, SITE_OWNER } from '../settings/infoblock-kinds';
 import { InfoblockSettings } from '../settings/settings.model';
 import { depthError } from '../settings/tree-depth';
 import { PropertyValuesService } from '../values/property-values.service';
+import { WebhookEventsService } from '../webhooks/events/webhook-events.service';
 import { parentError } from '../values/records-tree';
 import { DomainRow, domainAddresses, domainNameError, duplicateAddress } from './domain-name';
 import { CreateDomainDto } from './dto/create-domain.dto';
@@ -39,6 +40,8 @@ export class DomainsService {
     @InjectModel(InfoblockSettings)
     private readonly settingsRepo: typeof InfoblockSettings,
     private readonly values: PropertyValuesService,
+    // Журнала у доменов нет — о правках веб-хукам сообщаем сами
+    private readonly webhookEvents: WebhookEventsService,
   ) {}
 
   /** Все домены плоским списком (дерево собирает фронт), по алфавиту, с полными адресами. */
@@ -67,6 +70,7 @@ export class DomainsService {
         sort: dto.sort ?? DEFAULT_SORT,
       }),
     );
+    await this.webhookEvents.recordChanged({ listKey: DOMAINS_LIST, recordId: domain.id, action: 'create' });
     return DomainDto.from(domain, address);
   }
 
@@ -77,6 +81,7 @@ export class DomainsService {
     if (parentId !== null && parentId !== domain.parentId) await this.getOne(parentId);
     const name = dto.name ?? domain.name;
     const address = await this.assertPlace(domain.id, parentId, name);
+    const before = { parentId: domain.parentId, name: domain.name, isActive: domain.isActive, sort: domain.sort };
 
     await this.write(() =>
       domain.update({
@@ -86,6 +91,18 @@ export class DomainsService {
         ...(dto.sort !== undefined ? { sort: dto.sort } : {}),
       }),
     );
+    const fields = (Object.keys(before) as (keyof typeof before)[]).filter(
+      (field) => before[field] !== domain[field],
+    );
+    if (fields.length > 0) {
+      await this.webhookEvents.recordChanged({
+        listKey: DOMAINS_LIST,
+        recordId: domain.id,
+        action: 'update',
+        fields,
+        isActive: domain.isActive,
+      });
+    }
     return DomainDto.from(domain, address);
   }
 
@@ -100,6 +117,7 @@ export class DomainsService {
     }
 
     await domain.destroy();
+    await this.webhookEvents.recordChanged({ listKey: DOMAINS_LIST, recordId: domain.id, action: 'delete' });
     // Домен — запись своего списка: его значения свойств уходят вместе с ним.
     // Список общий — настройки и значения у него сайта
     await this.values.remove(DOMAINS_LIST, [String(domain.id)]);

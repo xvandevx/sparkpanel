@@ -6,13 +6,15 @@ function setup(settings: { isHistoryEnabled: boolean } | null) {
   const historyRepo = { create: jest.fn() };
   const userRepo = { findByPk: jest.fn(async () => ({ name: 'Иван', email: 'ivan@example.com' })) };
   const settingsRepo = { findOne: jest.fn(async () => settings) };
+  const webhookEvents = { recordChanged: jest.fn(async () => undefined) };
 
   const service = new HistoryService(
     historyRepo as never,
     userRepo as never,
     settingsRepo as never,
+    webhookEvents as never,
   );
-  return { service, historyRepo, settingsRepo };
+  return { service, historyRepo, settingsRepo, webhookEvents };
 }
 
 const params = {
@@ -59,14 +61,14 @@ describe('HistoryService.record', () => {
 describe('HistoryService.clear', () => {
   it('весь журнал списка — правки всех: журнал общий, как и записи', async () => {
     const historyRepo = { destroy: jest.fn(async () => 7) };
-    const service = new HistoryService(historyRepo as never, {} as never, {} as never);
+    const service = new HistoryService(historyRepo as never, {} as never, {} as never, {} as never);
     await expect(service.clear('pages')).resolves.toBe(7);
     expect(historyRepo.destroy).toHaveBeenCalledWith({ where: { entity: 'pages' } });
   });
 
   it('с ключом записи — только её история', async () => {
     const historyRepo = { destroy: jest.fn(async () => 2) };
-    const service = new HistoryService(historyRepo as never, {} as never, {} as never);
+    const service = new HistoryService(historyRepo as never, {} as never, {} as never, {} as never);
     await service.clear('pages', '2');
     expect(historyRepo.destroy).toHaveBeenCalledWith({
       where: { entity: 'pages', entityId: '2' },

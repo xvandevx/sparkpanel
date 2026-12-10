@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { WebhookEventsService } from '../infoblocks/webhooks/events/webhook-events.service';
 import { InjectConnection, InjectModel } from '@nestjs/sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import { Op, QueryTypes, Transaction } from 'sequelize';
@@ -48,6 +49,7 @@ export class SiteBackupsService {
     @InjectConnection() private readonly sequelize: Sequelize,
     private readonly systemProperties: SystemPropertiesService,
     private readonly migrations: MigrationsService,
+    private readonly webhookEvents: WebhookEventsService,
   ) {}
 
   async findAll(): Promise<SiteBackupsDto> {
@@ -135,6 +137,8 @@ export class SiteBackupsService {
     // Системные свойства сверяются с перечнем при старте сервера — копия
     // могла быть снята до того, как перечень поменялся
     await this.systemProperties.onApplicationBootstrap();
+    // Вернули всю базу — сайты сбрасывают кеш целиком
+    await this.webhookEvents.reset();
     return SiteBackupDto.from(before);
   }
 

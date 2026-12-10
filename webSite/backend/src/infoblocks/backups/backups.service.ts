@@ -4,6 +4,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { WebhookEventsService } from '../webhooks/events/webhook-events.service';
+import { hookTargetOf } from '../webhooks/events/webhook-lists';
 import { InjectConnection, InjectModel } from '@nestjs/sequelize';
 import { Model, ModelCtor, Sequelize } from 'sequelize-typescript';
 import { Op, Transaction, WhereOptions } from 'sequelize';
@@ -110,6 +112,8 @@ export class BackupsService {
     @InjectModel(ProductCategories) categories: typeof ProductCategories,
     @InjectModel(ContentItems) contentItems: typeof ContentItems,
     @InjectConnection() private readonly sequelize: Sequelize,
+    // Вернули список из копии — у сайта устарело всё, что он из него кешировал
+    private readonly webhookEvents: WebhookEventsService,
     private readonly settings: InfoblockSettingsService,
     private readonly records: RecordsService,
   ) {
@@ -302,6 +306,7 @@ export class BackupsService {
           transaction,
         );
       }
+      if (hookTargetOf(key)) await this.webhookEvents.reset(transaction);
       return saved;
     });
     return BackupDto.from(before);

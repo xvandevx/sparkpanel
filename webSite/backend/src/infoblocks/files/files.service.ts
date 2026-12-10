@@ -10,6 +10,7 @@ import {
 } from '../../storage/storage.service';
 import { StoragesService } from '../storages/storages.service';
 import { PropertyValuesService } from '../values/property-values.service';
+import { WebhookEventsService } from '../webhooks/events/webhook-events.service';
 import { FileDto } from './dto/file.dto';
 import { UpdateFileDto } from './dto/update-file.dto';
 import { ImportFileDto } from './dto/import-file.dto';
@@ -50,6 +51,8 @@ export class FilesService {
     private readonly storages: StoragesService,
     private readonly storage: StorageService,
     private readonly values: PropertyValuesService,
+    // Журнала у файлов нет — о правках веб-хукам сообщаем сами
+    private readonly webhookEvents: WebhookEventsService,
   ) {}
 
   /**
@@ -164,15 +167,20 @@ export class FilesService {
       throw new BadRequestException(`Хранилище не приняло файл: ${describe(error)}`);
     }
 
+    await this.webhookEvents.recordChanged({ listKey: fileListKey(file), recordId: file.id, action: 'create' });
     return this.dtoOf(file, await this.storages.targets(), []);
   }
 
   /** Имя — то, что правят в карточке файла. Объект в хранилище не трогается. */
   async update(id: number, dto: UpdateFileDto): Promise<FileDto> {
     const file = await this.getOne(id);
+    const isRenamed = dto.name !== undefined && dto.name !== file.name;
     await file.update({
       ...(dto.name !== undefined ? { name: dto.name } : {}),
     });
+    if (isRenamed) {
+      await this.webhookEvents.recordChanged({ listKey: fileListKey(file), recordId: file.id, action: 'update' });
+    }
 
     const [links, targets] = await Promise.all([
       this.links.linksOf(
@@ -194,6 +202,10 @@ export class FilesService {
     await this.sequelize.transaction(async (transaction) => {
       await this.links.forget(file.id, transaction);
       await file.destroy({ transaction });
+      await this.webhookEvents.recordChanged(
+        { listKey: fileListKey(file), recordId: file.id, action: 'delete' },
+        transaction,
+      );
     });
 
     // Файл — запись списка своего раздела или свойства: её собственные значения

@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/sequelize';
 import { Transaction } from 'sequelize';
 import { Users } from '../../users/users.model';
 import { InfoblockSettings, SITE_OWNER } from '../settings/settings.model';
+import { WebhookEventsService } from '../webhooks/events/webhook-events.service';
 import { History, HistoryAction, HistoryChange } from './history.model';
 
 /** Кто и откуда внёс правку. id и email — из JWT, ip — из запроса. */
@@ -40,6 +41,9 @@ export class HistoryService {
     // Модель, а не сервис настроек — по той же причине: настройки списков
     // импортируют разделы, которые сами пишут в журнал
     @InjectModel(InfoblockSettings) private readonly settingsRepo: typeof InfoblockSettings,
+    // Журнал — место, через которое проходит любая правка записи: отсюда она
+    // и уходит в очередь веб-хуков, даже если сам журнал у списка выключен
+    private readonly webhookEvents: WebhookEventsService,
   ) {}
 
   /**
@@ -50,6 +54,16 @@ export class HistoryService {
   async record(params: RecordHistoryParams): Promise<void> {
     const changes = diffSnapshots(params.before ?? null, params.after ?? null);
     if (params.action === HistoryAction.Update && changes.length === 0) return;
+    await this.webhookEvents.recordChanged(
+      {
+        listKey: params.entity,
+        recordId: params.entityId,
+        action: params.action,
+        fields: changes.map((change) => change.field),
+        isActive: params.after?.isActive,
+      },
+      params.transaction,
+    );
     if (!(await this.isEnabled(params.entity, params.transaction))) return;
 
     const author = await this.userRepo.findByPk(params.author.id);

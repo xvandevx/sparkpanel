@@ -21,6 +21,7 @@ import {
   InfoblockStoragesApi,
   InfoblockTabsApi,
   InfoblockValuesApi,
+  InfoblockWebhooksApi,
   McpApi,
   PagesApi,
   ProductCategoriesApi,
@@ -60,6 +61,7 @@ export const infoblockSettingsApi = new InfoblockSettingsApi(configuration);
 export const infoblockStoragesApi = new InfoblockStoragesApi(configuration);
 export const infoblockTabsApi = new InfoblockTabsApi(configuration);
 export const infoblockValuesApi = new InfoblockValuesApi(configuration);
+export const infoblockWebhooksApi = new InfoblockWebhooksApi(configuration);
 export const mcpApi = new McpApi(configuration);
 export const pagesApi = new PagesApi(configuration);
 export const productCategoriesApi = new ProductCategoriesApi(configuration);
@@ -91,6 +93,7 @@ export const api = {
   infoblockStorages: infoblockStoragesApi,
   infoblockTabs: infoblockTabsApi,
   infoblockValues: infoblockValuesApi,
+  infoblockWebhooks: infoblockWebhooksApi,
   mcp: mcpApi,
   pages: pagesApi,
   productCategories: productCategoriesApi,

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { WebhookEventsModule } from '../webhooks/events/webhook-events.module';
 import { SequelizeModule } from '@nestjs/sequelize';
 import { InfoblockSettings } from '../settings/settings.model';
 import { InfoblockValuesModule } from '../values/values.module';
@@ -15,6 +16,7 @@ import { DomainsService } from './domains.service';
     SequelizeModule.forFeature([Domains, InfoblockSettings]),
     // Значения свойств домена уходят вместе с ним
     InfoblockValuesModule,
+    WebhookEventsModule,
   ],
   controllers: [DomainsController],
   providers: [DomainsService],

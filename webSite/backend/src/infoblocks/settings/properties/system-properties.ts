@@ -1,5 +1,6 @@
 import { CATEGORIES_LIST, PRODUCTS_LIST } from '../../products/product-lists';
 import { FORM_FIELDS_LIST, FORMS_LIST } from '../../forms/form-lists';
+import { HOOK_EVENTS, HOOK_LISTS, WEBHOOKS_LIST } from '../../webhooks/events/webhook-lists';
 import { PropertyType } from './property';
 
 /** Код свойства «Адрес» у страниц: по нему сервер собирает полный адрес страницы. */
@@ -13,6 +14,15 @@ export const STORAGE_PROPERTY = {
   accessKey: 'accessKey',
   secretKey: 'secretKey',
   publicUrl: 'publicUrl',
+} as const;
+
+/** Коды свойств веб-хука: по ним сервер шлёт запросы и отбирает, что слать. */
+export const WEBHOOK_PROPERTY = {
+  url: 'url',
+  secret: 'secret',
+  lists: 'lists',
+  contentTypes: 'contentTypes',
+  events: 'events',
 } as const;
 
 /**
@@ -41,6 +51,11 @@ export interface SystemProperty {
   isHidden?: boolean;
   /** Привязка к контенту: из какого списка выбирать запись */
   linkList?: string;
+  /**
+   * Варианты «Списка»: их сверка заводит и выравнивает по коду, как само свойство.
+   * Лишние варианты удаляет — на системный «Список» опирается код
+   */
+  options?: { code: string; name: string }[];
 }
 
 export const SYSTEM_PROPERTIES: Record<string, SystemProperty[]> = {
@@ -89,6 +104,52 @@ export const SYSTEM_PROPERTIES: Record<string, SystemProperty[]> = {
         'По нему файлы откроются на сайте: домен бакета или CDN. Пусто — адрес и бакет. ' +
         'Чтение файлов открывается в самом хранилище',
       type: PropertyType.String,
+    },
+  ],
+  // Веб-хук: куда слать, чем подписывать и что слать. Адрес проверяет раздел
+  // хуков (https, кроме localhost); пустой секрет он же заполняет сам. Секрет
+  // не скрытый: список видит только главный администратор, а сайту секрет
+  // нужен тот же — его копируют из карточки
+  [WEBHOOKS_LIST]: [
+    {
+      code: WEBHOOK_PROPERTY.url,
+      name: 'Адрес',
+      hint: 'Сюда панель отправляет POST с JSON. Только https — кроме localhost',
+      type: PropertyType.String,
+      required: true,
+    },
+    {
+      code: WEBHOOK_PROPERTY.secret,
+      name: 'Секрет',
+      hint:
+        'Им сайт проверяет подпись запроса — положите его в настройки сайта. ' +
+        'Пусто — панель сгенерирует при сохранении',
+      type: PropertyType.String,
+    },
+    {
+      code: WEBHOOK_PROPERTY.lists,
+      name: 'Списки',
+      hint: 'Чьи изменения слать. Пусто — все',
+      type: PropertyType.List,
+      multiple: true,
+      options: HOOK_LISTS,
+    },
+    {
+      code: WEBHOOK_PROPERTY.contentTypes,
+      name: 'Типы контента',
+      hint: 'Для «Контента»: элементы каких типов слать. Пусто — всех, и новых тоже',
+      type: PropertyType.ContentTypeLink,
+      multiple: true,
+    },
+    {
+      code: WEBHOOK_PROPERTY.events,
+      name: 'События',
+      hint:
+        'Какие правки слать; в запросе тип события не передаётся — только номера записей. ' +
+        'Пусто — все, кроме «Изменения свойств списка»: его выбирают явно',
+      type: PropertyType.List,
+      multiple: true,
+      options: HOOK_EVENTS,
     },
   ],
   users: [

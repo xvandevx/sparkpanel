@@ -35,6 +35,7 @@ export * from './apis/infoblock-settings-api';
 export * from './apis/infoblock-storages-api';
 export * from './apis/infoblock-tabs-api';
 export * from './apis/infoblock-values-api';
+export * from './apis/infoblock-webhooks-api';
 export * from './apis/mcp-api';
 export * from './apis/pages-api';
 export * from './apis/product-categories-api';

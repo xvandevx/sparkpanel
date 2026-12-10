@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { WebhookEventsModule } from '../infoblocks/webhooks/events/webhook-events.module';
 import { SequelizeModule } from '@nestjs/sequelize';
 import { InfoblockSettingsModule } from '../infoblocks/settings/settings.module';
 import { MigrationsModule } from '../migrations/migrations.module';
@@ -12,7 +13,12 @@ import { SiteBackupsService } from './site-backups.service';
  * списков берёт только сверку системных свойств после восстановления.
  */
 @Module({
-  imports: [SequelizeModule.forFeature([SiteBackup]), InfoblockSettingsModule, MigrationsModule],
+  imports: [
+    SequelizeModule.forFeature([SiteBackup]),
+    InfoblockSettingsModule,
+    MigrationsModule,
+    WebhookEventsModule,
+  ],
   controllers: [SiteBackupsController],
   providers: [SiteBackupsService],
 })

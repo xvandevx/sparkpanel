@@ -14,6 +14,7 @@ import { ProductsModule } from '../products/products.module';
 import { RolesModule } from '../roles/roles.module';
 import { InfoblockSettingsModule } from '../settings/settings.module';
 import { StoragesModule } from '../storages/storages.module';
+import { WebhooksModule } from '../webhooks/webhooks.module';
 import { InfoblockValuesModule } from '../values/values.module';
 import { RecordsController } from './records.controller';
 import { RecordsService } from './records.service';
@@ -38,6 +39,7 @@ import { RecordsService } from './records.service';
     FileSectionsModule,
     FilesModule,
     StoragesModule,
+    WebhooksModule,
     DomainsModule,
     InfoblockSettingsModule,
     InfoblockValuesModule,

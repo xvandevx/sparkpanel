@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { WebhookEventsModule } from '../webhooks/events/webhook-events.module';
 import { SequelizeModule } from '@nestjs/sequelize';
 import { Users } from '../../users/users.model';
 import { Contents } from '../contents/contents.model';
@@ -51,6 +52,7 @@ import { InfoblockBackup } from './backup.model';
     ]),
     InfoblockSettingsModule,
     RecordsModule,
+    WebhookEventsModule,
   ],
   controllers: [BackupsController],
   providers: [BackupsService],

@@ -5,6 +5,7 @@ import { ROLES_ENTITY } from '../roles/roles.service';
 import { CATEGORIES_LIST, PRODUCTS_LIST } from '../products/product-lists';
 import { FORM_FIELDS_LIST, FORMS_LIST } from '../forms/form-lists';
 import { CONTENT_ITEMS_KIND, CONTENTS_LIST } from '../contents/content-lists';
+import { WEBHOOKS_LIST } from '../webhooks/events/webhook-lists';
 import { SITE_OWNER } from './settings.model';
 
 /**
@@ -32,6 +33,11 @@ interface InfoblockKind {
    * и значения записей правит, а журнал видит только главный администратор
    */
   isRootOnly?: boolean;
+  /**
+   * Список и читает только главный администратор: в записях секреты, которые
+   * видны в карточке (секрет веб-хука). Включает и `isRootOnly`
+   */
+  isPrivate?: boolean;
   /**
    * Уровней вложенности, пока настройки списка не сохраняли; он же решает,
    * дерево ли список: 1 — плоский, больше или null (без ограничения) — дерево.
@@ -147,6 +153,17 @@ const INFOBLOCK_KINDS: Record<string, InfoblockKind> = {
     name: 'Домены',
     isDraftless: true,
   },
+  // Веб-хуки — тоже в настройках, без журнала (в нём осел бы секрет) и без
+  // черновиков. Видит и правит их только главный администратор: хук уносит
+  // данные сайта на чужой адрес, а секрет в карточке открыт
+  [WEBHOOKS_LIST]: {
+    entity: null,
+    scoped: false,
+    isRootOnly: true,
+    isPrivate: true,
+    name: 'Веб-хуки',
+    isDraftless: true,
+  },
 };
 
 const LIST_KEY_PATTERN = /^([a-z][a-z-]*)(?:\.([1-9][0-9]{0,9}))?$/;
@@ -163,6 +180,8 @@ export interface ResolvedInfoblock {
   kind: string;
   entity: string | null;
   isRootOnly: boolean;
+  /** Список и читает только главный администратор */
+  isPrivate: boolean;
   /** Уровней вложенности по умолчанию; 1 — плоский список, null — дерево без ограничения */
   maxDepth: number | null;
 }
@@ -179,7 +198,8 @@ export function resolveInfoblock(key: string): ResolvedInfoblock {
     kind: match[1],
     // Журнал вложенного списка — только его записи: правки новостей не мешаются со статьями
     entity: kind.entity !== null && kind.scoped ? key : kind.entity,
-    isRootOnly: kind.isRootOnly === true,
+    isRootOnly: kind.isRootOnly === true || kind.isPrivate === true,
+    isPrivate: kind.isPrivate === true,
     maxDepth: kind.maxDepth === undefined ? 1 : kind.maxDepth,
   };
 }

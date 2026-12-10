@@ -29,6 +29,8 @@ export const ListKey = {
   propertyFiles: (propertyId: number) => `property-files.${propertyId}`,
   /** Внешние хранилища файлов — в настройках сайта */
   storages: 'storages',
+  /** Веб-хуки — в настройках: куда панель шлёт изменения контента */
+  webhooks: 'webhooks',
   /** Товары: категории им назначают системным свойством «Категории» */
   products: 'products',
   /** Категории товаров — дерево в разделе «Товары» */

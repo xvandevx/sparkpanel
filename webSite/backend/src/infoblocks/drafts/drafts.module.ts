@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { WebhookEventsModule } from '../webhooks/events/webhook-events.module';
 import { InfoblockSettingsModule } from '../settings/settings.module';
 import { DraftsController } from './drafts.controller';
 import { DraftsService } from './drafts.service';
@@ -10,7 +11,7 @@ import { DraftsService } from './drafts.service';
  * и её черновик).
  */
 @Module({
-  imports: [InfoblockSettingsModule],
+  imports: [InfoblockSettingsModule, WebhookEventsModule],
   controllers: [DraftsController],
   providers: [DraftsService],
   exports: [DraftsService],

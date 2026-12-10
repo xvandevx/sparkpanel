@@ -5,11 +5,15 @@ import { Op, Transaction } from 'sequelize';
 import { SITE_OWNER, isScopedKind, listDefaultName } from '../infoblock-kinds';
 import { InfoblockSettings, emptySettings } from '../settings.model';
 import { normalizeProperties, paramsOf } from './property';
+import { InfoblockPropertyOption } from './property-option.model';
 import { InfoblockProperty } from './property.model';
 import { SYSTEM_PROPERTIES, SystemProperty, systemPropertiesOf } from './system-properties';
 
 /** Системные свойства стоят в карточке первыми: их место не выбирают. */
 const SYSTEM_POSITION = 0;
+
+/** Шаг порядка вариантов — тот же, что у вариантов из «Настроек списка». */
+const OPTION_POSITION_STEP = 10;
 
 /**
  * Сверка системных свойств с перечнем `system-properties.ts`. Запускается при
@@ -28,6 +32,8 @@ export class SystemPropertiesService implements OnApplicationBootstrap {
   constructor(
     @InjectModel(InfoblockSettings) private readonly settingsRepo: typeof InfoblockSettings,
     @InjectModel(InfoblockProperty) private readonly propertiesRepo: typeof InfoblockProperty,
+    @InjectModel(InfoblockPropertyOption)
+    private readonly optionsRepo: typeof InfoblockPropertyOption,
     @InjectConnection() private readonly sequelize: Sequelize,
   ) {}
 
@@ -62,7 +68,11 @@ export class SystemPropertiesService implements OnApplicationBootstrap {
       const row = rowByCode.get(def.code);
 
       if (!row) {
-        await this.propertiesRepo.create({ settingsId, code: def.code, ...values }, { transaction });
+        const created = await this.propertiesRepo.create(
+          { settingsId, code: def.code, ...values },
+          { transaction },
+        );
+        await this.syncOptions(created.id, def, transaction);
         continue;
       }
 
@@ -77,6 +87,32 @@ export class SystemPropertiesService implements OnApplicationBootstrap {
         continue;
       }
       await row.update(values, { transaction });
+      await this.syncOptions(row.id, def, transaction);
+    }
+  }
+
+  /**
+   * Варианты системного «Списка» — к перечню, по коду: на коды опирается код
+   * сервера (подписка веб-хука), а номера вариантов у записей сохраняются.
+   */
+  private async syncOptions(
+    propertyId: number,
+    def: SystemProperty,
+    transaction: Transaction,
+  ): Promise<void> {
+    if (!def.options) return;
+    const rows = await this.optionsRepo.findAll({ where: { propertyId }, transaction });
+    const rowByCode = new Map(rows.map((row) => [row.code, row]));
+    const codes = new Set(def.options.map((option) => option.code));
+
+    for (const row of rows) {
+      if (!codes.has(row.code)) await row.destroy({ transaction });
+    }
+    for (const [index, option] of def.options.entries()) {
+      const fields = { name: option.name, position: (index + 1) * OPTION_POSITION_STEP };
+      const row = rowByCode.get(option.code);
+      if (row) await row.update(fields, { transaction });
+      else await this.optionsRepo.create({ propertyId, code: option.code, ...fields }, { transaction });
     }
   }
 

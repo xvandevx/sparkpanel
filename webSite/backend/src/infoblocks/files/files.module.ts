@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { WebhookEventsModule } from '../webhooks/events/webhook-events.module';
 import { SequelizeModule } from '@nestjs/sequelize';
 import { FileSectionsModule } from './sections/file-sections.module';
 import { InfoblockProperty } from '../settings/properties/property.model';
@@ -30,6 +31,7 @@ import { FilesService } from './files.service';
       InfoblockRecord,
     ]),
     FileSectionsModule,
+    WebhookEventsModule,
     // Отсюда — названия записей для привязок
     InfoblockSettingsModule,
     SettingsModule,

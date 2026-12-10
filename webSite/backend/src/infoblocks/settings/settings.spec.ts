@@ -58,8 +58,11 @@ describe('resolveInfoblock', () => {
       kind: 'pages',
       entity: 'pages',
       isRootOnly: false,
+      isPrivate: false,
       maxDepth: null,
     });
+    // Веб-хуки — закрытый список: и правит, и читает только главный администратор
+    expect(resolveInfoblock('webhooks')).toMatchObject({ entity: null, isRootOnly: true, isPrivate: true });
     // Уровней по умолчанию: списки плоские, страницы — дерево без предела, разделы файлов — 2
     expect(resolveInfoblock('roles').maxDepth).toBe(1);
     expect(resolveInfoblock('file-sections').maxDepth).toBe(2);

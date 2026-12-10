@@ -4,7 +4,8 @@
 «Настройки сайта» (`/admin/settings`), «Хранилища» (`/admin/settings/storages`), «Домены»
 (`/admin/settings/domains`, подробности — [`domains.md`](domains.md)), «API»
 (`/admin/settings/api`, только главному администратору — ключи и документация внешнего
-API, [`external-api.md`](external-api.md)), «MCP» (`/admin/settings/mcp`, всем — подключение
+API, [`external-api.md`](external-api.md)), «Веб-хуки» (`/admin/settings/webhooks`, только
+главному администратору — куда панель шлёт изменения контента, [`webhooks.md`](webhooks.md)), «MCP» (`/admin/settings/mcp`, всем — подключение
 ИИ-ассистентов, личные токены и журнал вызовов, [`mcp.md`](mcp.md)) и «Резервные копии»
 (`/admin/settings/backups`, только главному администратору — копии всей базы,
 [`backups.md`](backups.md#копия-всего-сайта)). Хранилища и домены —

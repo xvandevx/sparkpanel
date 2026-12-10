@@ -55,6 +55,10 @@ import { SiteBackupsModule } from './backups/site-backups.module';
 import { Settings } from './settings/settings.model';
 import { Storages } from './infoblocks/storages/storages.model';
 import { StoragesModule } from './infoblocks/storages/storages.module';
+import { WebhookDelivery } from './infoblocks/webhooks/deliveries/webhook-delivery.model';
+import { WebhookEvent } from './infoblocks/webhooks/events/webhook-event.model';
+import { Webhooks } from './infoblocks/webhooks/webhooks.model';
+import { WebhooksModule } from './infoblocks/webhooks/webhooks.module';
 import { SettingsModule } from './settings/settings.module';
 import { StorageModule } from './storage/storage.module';
 import { Users } from './users/users.model';
@@ -110,6 +114,9 @@ const databaseConnection = () =>
         Files,
         Settings,
         Storages,
+        Webhooks,
+        WebhookEvent,
+        WebhookDelivery,
         Domains,
         Roles,
         ProductCategories,
@@ -134,6 +141,7 @@ const databaseConnection = () =>
     InfoblockValuesModule,
     StorageModule,
     StoragesModule,
+    WebhooksModule,
     DomainsModule,
     SettingsModule,
     FileSectionsModule,

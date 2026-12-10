@@ -32,6 +32,8 @@ import { isLinkType, PropertyType } from '../settings/properties/property';
 import type { InfoblockPropertyDto } from '../settings/properties/property.dto';
 import { InfoblockSettingsService } from '../settings/settings.service';
 import { StoragesService } from '../storages/storages.service';
+import { WebhooksService } from '../webhooks/webhooks.service';
+import { WEBHOOKS_LIST } from '../webhooks/events/webhook-lists';
 import type { PropertyValuesDto } from '../values/property-values.dto';
 import { PropertyValuesService } from '../values/property-values.service';
 import { RecordsPageQueryDto } from './dto/records-page-query.dto';
@@ -159,6 +161,7 @@ export class RecordsService {
     fileSections: FileSectionsService,
     files: FilesService,
     storages: StoragesService,
+    webhooks: WebhooksService,
     domains: DomainsService,
     private readonly settings: InfoblockSettingsService,
     private readonly values: PropertyValuesService,
@@ -180,6 +183,7 @@ export class RecordsService {
       files: async (sectionId) => rows(await files.findAll({ sectionId })),
       [PROPERTY_FILES_KIND]: async (propertyId) => rows(await files.findAll({ propertyId })),
       storages: async () => rows(await storages.findAll()),
+      [WEBHOOKS_LIST]: async () => rows(await webhooks.findAll()),
       domains: async () => rows(await domains.findAll()),
     };
     this.sources = {

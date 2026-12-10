@@ -2,7 +2,10 @@ import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@
 import { Request } from 'express';
 import { resolveInfoblock } from './infoblock-kinds';
 
-/** Чтение списка правом не ограничено: записи пользователей и ролей видят все. */
+/**
+ * Чтение списка правом не ограничено: записи пользователей и ролей видят все.
+ * Кроме закрытых (`isPrivate`) — их и читает только главный администратор.
+ */
 const READ_METHODS = ['GET', 'HEAD'];
 
 /**
@@ -19,9 +22,17 @@ const READ_METHODS = ['GET', 'HEAD'];
 export class ListEditGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const req = context.switchToHttp().getRequest<Request>();
-    if (READ_METHODS.includes(req.method)) return true;
+    const isRead = READ_METHODS.includes(req.method);
+    // У части маршрутов на чтение ключа списка нет (`link-targets`) — им проверять нечего
+    if (isRead && !req.params.listKey) return true;
 
-    const { isRootOnly } = resolveInfoblock(req.params.listKey);
+    const { isRootOnly, isPrivate } = resolveInfoblock(req.params.listKey);
+    // Закрытый список (веб-хуки: секрет в карточке открыт) не читает никто, кроме root
+    if (isPrivate && !req.user.isRoot) {
+      throw new ForbiddenException('Этот список видит только главный администратор');
+    }
+    if (isRead) return true;
+
     if (isRootOnly && !req.user.isRoot) {
       throw new ForbiddenException('Этот список правит только главный администратор');
     }

@@ -4,3 +4,4 @@ export { default as StoragesScreen } from './StoragesScreen';
 export { SiteBackupsScreen } from './backups';
 export { ApiScreen } from './api';
 export { McpScreen } from './mcp';
+export { WebhooksScreen } from './webhooks';

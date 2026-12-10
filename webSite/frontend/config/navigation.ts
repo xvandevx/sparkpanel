@@ -81,8 +81,8 @@ export const NAV_SECTIONS: NavSection[] = [
   },
   // Настройки — последним пунктом: ими пользуются реже всего. Хранилища и домены —
   // списки со своими карточками, поэтому отдельные страницы, а не вкладки настроек;
-  // API (ключи открывают данные сайта) и резервные копии (база целиком) видит
-  // только главный администратор
+  // API (ключи открывают данные сайта), веб-хуки (уносят их на чужой адрес)
+  // и резервные копии (база целиком) видит только главный администратор
   {
     key: 'settings',
     label: 'Настройки',
@@ -92,6 +92,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { key: '/admin/settings/storages', label: 'Хранилища' },
       { key: '/admin/settings/domains', label: 'Домены' },
       { key: '/admin/settings/api', label: 'API', isRootOnly: true },
+      { key: '/admin/settings/webhooks', label: 'Веб-хуки', isRootOnly: true },
       { key: '/admin/settings/mcp', label: 'MCP' },
       { key: '/admin/settings/backups', label: 'Резервные копии', isRootOnly: true },
     ],

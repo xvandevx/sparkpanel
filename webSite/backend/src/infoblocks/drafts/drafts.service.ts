@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { WebhookEventsService } from '../webhooks/events/webhook-events.service';
 import { InjectModel } from '@nestjs/sequelize';
 import { HistoryAuthor } from '../history/history.service';
 import { assertRecordId, resolveInfoblock } from '../settings/infoblock-kinds';
@@ -16,6 +17,7 @@ export class DraftsService {
   constructor(
     @InjectModel(InfoblockDraft) private readonly draftsRepo: typeof InfoblockDraft,
     private readonly settings: InfoblockSettingsService,
+    private readonly webhookEvents: WebhookEventsService,
   ) {}
 
   /** Все черновики списка — для страницы таблицы: их немного, живут они до публикации. */
@@ -97,7 +99,9 @@ export class DraftsService {
   async publish(listKey: string, recordId: string): Promise<void> {
     assertRecordId(recordId);
     const draft = await this.find(listKey, recordId);
-    if (draft) await draft.destroy();
+    if (!draft) return;
+    await draft.destroy();
+    await this.webhookEvents.published(resolveInfoblock(listKey).key, recordId);
   }
 
   private async find(listKey: string, recordId: string): Promise<InfoblockDraft | null> {

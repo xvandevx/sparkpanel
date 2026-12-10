@@ -22,6 +22,7 @@ apis/infoblock-settings-api.ts
 apis/infoblock-storages-api.ts
 apis/infoblock-tabs-api.ts
 apis/infoblock-values-api.ts
+apis/infoblock-webhooks-api.ts
 apis/mcp-api.ts
 apis/pages-api.ts
 apis/product-categories-api.ts
@@ -39,6 +40,7 @@ docs/BackupCheckDto.md
 docs/BackupCountsDto.md
 docs/BackupDto.md
 docs/BrandDto.md
+docs/ClearDeliveriesDto.md
 docs/ContentDto.md
 docs/ContentItemDto.md
 docs/ContentItemsApi.md
@@ -61,6 +63,10 @@ docs/CreateRootDto.md
 docs/CreateUserDto.md
 docs/CreatedApiKeyDto.md
 docs/CreatedMcpTokenDto.md
+docs/DeliveriesCountDto.md
+docs/DeliveriesPageDto.md
+docs/DeliveriesScopeDto.md
+docs/DeliveryDto.md
 docs/DomainDto.md
 docs/ExternalApiApi.md
 docs/FileDto.md
@@ -93,6 +99,7 @@ docs/InfoblockStoragesApi.md
 docs/InfoblockTabDto.md
 docs/InfoblockTabsApi.md
 docs/InfoblockValuesApi.md
+docs/InfoblockWebhooksApi.md
 docs/LinkSourceDto.md
 docs/LinkTargetDto.md
 docs/LoginDto.md
@@ -123,6 +130,7 @@ docs/SaveInfoblockColumnsDto.md
 docs/SaveInfoblockFiltersDto.md
 docs/SaveRecordDraftDto.md
 docs/SaveStorageDto.md
+docs/SaveWebhookDto.md
 docs/SettingsApi.md
 docs/SettingsDto.md
 docs/SetupStatusDto.md
@@ -149,9 +157,12 @@ docs/UpdateRoleDto.md
 docs/UpdateSettingsDto.md
 docs/UpdateStorageDto.md
 docs/UpdateUserDto.md
+docs/UpdateWebhookDto.md
 docs/UploadBackupDto.md
 docs/UserDto.md
 docs/UsersApi.md
+docs/WebhookDto.md
+docs/WebhookLastDeliveryDto.md
 git_push.sh
 index.ts
 models/api-key-dto.ts
@@ -160,6 +171,7 @@ models/backup-check-dto.ts
 models/backup-counts-dto.ts
 models/backup-dto.ts
 models/brand-dto.ts
+models/clear-deliveries-dto.ts
 models/content-dto.ts
 models/content-item-dto.ts
 models/create-api-key-dto.ts
@@ -180,6 +192,10 @@ models/create-root-dto.ts
 models/create-user-dto.ts
 models/created-api-key-dto.ts
 models/created-mcp-token-dto.ts
+models/deliveries-count-dto.ts
+models/deliveries-page-dto.ts
+models/deliveries-scope-dto.ts
+models/delivery-dto.ts
 models/domain-dto.ts
 models/file-dto.ts
 models/file-link-dto.ts
@@ -221,6 +237,7 @@ models/save-infoblock-columns-dto.ts
 models/save-infoblock-filters-dto.ts
 models/save-record-draft-dto.ts
 models/save-storage-dto.ts
+models/save-webhook-dto.ts
 models/settings-dto.ts
 models/setup-status-dto.ts
 models/site-backup-dto.ts
@@ -245,5 +262,8 @@ models/update-role-dto.ts
 models/update-settings-dto.ts
 models/update-storage-dto.ts
 models/update-user-dto.ts
+models/update-webhook-dto.ts
 models/upload-backup-dto.ts
 models/user-dto.ts
+models/webhook-dto.ts
+models/webhook-last-delivery-dto.ts
