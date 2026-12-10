@@ -14,7 +14,19 @@ export class ExternalDomainQueryDto {
   domain?: string;
 }
 
-export class ExternalItemQueryDto extends ExternalDomainQueryDto {
+/** Чтение записей: какие свойства отдать. */
+export class ExternalShownQueryDto extends ExternalDomainQueryDto {
+  /**
+   * Коды свойств через запятую: в записи — только они; пустой — ни одного,
+   * не задан — все. Какие коды есть, проверяет сервис
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  properties?: string;
+}
+
+export class ExternalItemQueryDto extends ExternalShownQueryDto {
   /** Какие привязки раскрыть: коды свойств через запятую. Какие коды есть, проверяет сервис */
   @IsOptional()
   @IsString()
@@ -70,9 +82,15 @@ export class ExternalItemsQueryDto extends ExternalFacetsQueryDto {
   @IsString()
   @MaxLength(500)
   expand?: string;
+
+  /** Как у записи: коды свойств через запятую. Отбор и сортировку не меняет */
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  properties?: string;
 }
 
-export class PageByUrlQueryDto extends ExternalDomainQueryDto {
+export class PageByUrlQueryDto extends ExternalShownQueryDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(2000)

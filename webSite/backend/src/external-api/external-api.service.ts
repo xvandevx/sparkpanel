@@ -11,7 +11,7 @@ import { InfoblockSettingsService } from '../infoblocks/settings/settings.servic
 import { PropertyValuesService } from '../infoblocks/values/property-values.service';
 import { SettingsService } from '../settings/settings.service';
 import { contentApiList, DOMAINS_API, FIXED_LISTS, PAGES_API, type ApiList } from './api-lists';
-import { ExternalFacetsQueryDto, ExternalItemQueryDto, ExternalItemsQueryDto } from './dto/external-query.dto';
+import { ExternalFacetsQueryDto, ExternalItemQueryDto, ExternalItemsQueryDto, PageByUrlQueryDto } from './dto/external-query.dto';
 import {
   apiValue,
   apiValues,
@@ -22,6 +22,7 @@ import {
   linkOfKey,
   parseApiFilters,
   parseExpand,
+  parseShown,
   type ApiFacet,
   type ApiFile,
   type ApiFilter,
@@ -37,7 +38,13 @@ import { buildSpec, sortKeys } from './openapi-spec';
  */
 interface Loaded {
   list: ApiList;
+  /** Все отдаваемые свойства: по ним отбирают и сортируют */
   properties: ApiPropertyDef[];
+  /**
+   * Свойства в ответе — выбор `properties` запроса, без него все. Значения,
+   * файлы и названия привязок читаются только для них
+   */
+  shown: ApiPropertyDef[];
   /** Домен запроса: значения мультидоменных свойств и раскрытые привязки — для него */
   domain: string | undefined;
   domainId: number | null;
@@ -104,10 +111,10 @@ export class ExternalApiService {
   }
 
   async items(path: string, query: ExternalItemsQueryDto, origin: string) {
-    const loaded = await this.load(await this.listAt(path), query.domain);
+    const loaded = await this.load(await this.listAt(path), query.domain, query.properties);
     const { list, properties } = loaded;
     const filters = parseApiFilters(query.filter, properties);
-    const expand = await this.expandOf(query.expand, properties);
+    const expand = await this.expandOf(query.expand, loaded);
 
     const sort = query.sort ?? 'sort';
     if (!sortKeys({ list, properties }).includes(sort)) throw new BadRequestException(`По «${sort}» не сортируют`);
@@ -127,10 +134,10 @@ export class ExternalApiService {
         ? { parentId: query.parentId === 'root' ? null : query.parentId }
         : {}),
     });
-    const shown = await this.valuesOf(loaded, found.items, properties);
-    const context = await this.contextOf(loaded, found.items, shown, origin, expand);
+    const values = await this.valuesOf(loaded, found.items);
+    const context = await this.contextOf(loaded, found.items, values, origin, expand);
     return {
-      items: found.items.map((row) => this.recordOf(loaded, row, shown, context)),
+      items: found.items.map((row) => this.recordOf(loaded, row, values, context)),
       total: found.total,
       page,
       pageSize: pageSize ?? found.total,
@@ -138,8 +145,8 @@ export class ExternalApiService {
   }
 
   async item(path: string, idOrCode: string, query: ExternalItemQueryDto, origin: string) {
-    const loaded = await this.load(await this.listAt(path), query.domain);
-    const expand = await this.expandOf(query.expand, loaded.properties);
+    const loaded = await this.load(await this.listAt(path), query.domain, query.properties);
+    const expand = await this.expandOf(query.expand, loaded);
     const [row] = await this.records.find(loaded.list.listKey, { idOrCode }, true);
     return this.one(loaded, row, origin, expand);
   }
@@ -149,16 +156,16 @@ export class ExternalApiService {
     const list = await this.listAt(path);
     const recordId = await this.values.recordIdByExternalId(list.listKey, externalId.trim());
     if (recordId === null) throw new NotFoundException('Запись не найдена');
-    const loaded = await this.load(list, query.domain);
-    const expand = await this.expandOf(query.expand, loaded.properties);
+    const loaded = await this.load(list, query.domain, query.properties);
+    const expand = await this.expandOf(query.expand, loaded);
     const [row] = await this.records.find(list.listKey, { ids: [recordId] }, true);
     return this.one(loaded, row, origin, expand);
   }
 
   /** Страница по полному адресу — то, что нужно роутеру сайта. Слэш в конце не важен. */
-  async pageByUrl(url: string, domain: string | undefined, origin: string) {
-    const loaded = await this.load(PAGES_API, domain);
-    const wanted = trimSlash(url);
+  async pageByUrl(query: PageByUrlQueryDto, origin: string) {
+    const loaded = await this.load(PAGES_API, query.domain, query.properties);
+    const wanted = trimSlash(query.url);
     const rows = await this.records.siteRows(PAGES_API.listKey);
     return this.one(loaded, rows.find((row) => trimSlash(String(row.path ?? '')) === wanted), origin);
   }
@@ -264,26 +271,27 @@ export class ExternalApiService {
     return properties.filter((property) => property.id !== undefined && !property.isHidden) as ApiPropertyDef[];
   }
 
-  /** Список для сайта: отдаваемые свойства и домен запроса. */
-  private async load(list: ApiList, domain: string | undefined): Promise<Loaded> {
+  /** Список для сайта: отдаваемые свойства, выбранные для ответа (`properties` запроса) и домен запроса. */
+  private async load(list: ApiList, domain: string | undefined, shownCodes?: string): Promise<Loaded> {
     const [properties, domainId] = await Promise.all([this.propertiesOf(list.listKey), this.domainIdOf(domain)]);
-    return { list, properties, domain, domainId };
+    return { list, properties, shown: parseShown(shownCodes, properties), domain, domainId };
   }
 
   /**
-   * Значения записей `rows` — только свойств `properties`, как их видит API:
+   * Значения записей `rows` — только свойств ответа (`shown`), как их видит API:
    * мультидоменные — для домена запроса.
    */
-  private async valuesOf({ list, domainId }: Loaded, rows: PageRow[], properties: ApiPropertyDef[]): Promise<RecordValues> {
+  private async valuesOf({ list, shown, domainId }: Loaded, rows: PageRow[]): Promise<RecordValues> {
+    if (shown.length === 0) return new Map();
     const stored = await this.values.findSome(
       list.listKey,
       rows.map((row) => String(row.id)),
-      properties.map((property) => property.id),
+      shown.map((property) => property.id),
     );
     const byRecord: RecordValues = new Map(
       stored.map((record) => [record.recordId, new Map(record.values.map((item) => [item.propertyId, item.value]))]),
     );
-    return apiValues(byRecord, properties, domainId);
+    return apiValues(byRecord, shown, domainId);
   }
 
   private async domainIdOf(host: string | undefined): Promise<number | null> {
@@ -296,29 +304,32 @@ export class ExternalApiService {
 
   private async one(loaded: Loaded, row: PageRow | undefined, origin: string, expand: ApiPropertyDef[] = []) {
     if (!row) throw new NotFoundException('Запись не найдена');
-    const values = await this.valuesOf(loaded, [row], loaded.properties);
+    const values = await this.valuesOf(loaded, [row]);
     const context = await this.contextOf(loaded, [row], values, origin, expand);
     return this.recordOf(loaded, row, values, context);
   }
 
-  /** `expand` запроса — в свойства: раскрывают привязки к спискам API и к типам контента. */
-  private async expandOf(raw: string | undefined, properties: ApiPropertyDef[]): Promise<ApiPropertyDef[]> {
+  /**
+   * `expand` запроса — в свойства: раскрывают привязки к спискам API и к типам
+   * контента, и только среди свойств ответа.
+   */
+  private async expandOf(raw: string | undefined, { properties, shown }: Loaded): Promise<ApiPropertyDef[]> {
     if (raw === undefined || raw.trim() === '') return [];
     const targets = new Set([CONTENTS_LIST, ...(await this.lists()).map((list) => list.listKey)]);
-    return parseExpand(raw, properties, targets);
+    return parseExpand(raw, properties, targets, shown);
   }
 
-  private recordOf({ list, properties }: Loaded, row: PageRow, values: RecordValues, context: ValueContext) {
+  private recordOf({ list, shown }: Loaded, row: PageRow, values: RecordValues, context: ValueContext) {
     const own = values.get(String(row.id));
     return {
       ...Object.fromEntries(list.fields.map((field) => [field, field === 'parentId' ? row.parentId ?? null : row[field]])),
       properties: Object.fromEntries(
-        properties.map((property) => [property.code, apiValue(property, own?.get(property.id), context)]),
+        shown.map((property) => [property.code, apiValue(property, own?.get(property.id), context)]),
       ),
     };
   }
 
-  /** Файлы, названия привязанных записей и раскрытые привязки — только для показываемых записей. */
+  /** Файлы, названия привязанных записей и раскрытые привязки — только для показываемых записей и свойств. */
   private async contextOf(
     loaded: Loaded,
     rows: PageRow[],
@@ -326,11 +337,11 @@ export class ExternalApiService {
     origin: string,
     expand: ApiPropertyDef[] = [],
   ): Promise<ValueContext> {
-    const { properties } = loaded;
-    const linkProps = properties.filter((property) => isLinkType(property.type));
+    const { shown } = loaded;
+    const linkProps = shown.filter((property) => isLinkType(property.type));
     const valuesOf = (types: PropertyType[]) =>
       rows.flatMap((row) =>
-        properties
+        shown
           .filter((property) => types.includes(property.type))
           .flatMap((property) => itemsOf(values.get(String(row.id))?.get(property.id))),
       );
@@ -412,7 +423,7 @@ export class ExternalApiService {
       return link.listKey === listKey ? [link.recordId] : [];
     });
     const rows = await this.records.find(listKey, { ids }, true);
-    const values = await this.valuesOf(loaded, rows, loaded.properties);
+    const values = await this.valuesOf(loaded, rows);
     const context = await this.contextOf(loaded, rows, values, origin);
     return new Map(rows.map((row) => [keyOf(row.id), this.recordOf(loaded, row, values, context)]));
   }

@@ -42,3 +42,29 @@ describe('спецификация: запись', () => {
     expect(spec.components.schemas.Product.properties.externalId.type).toEqual(['string', 'null']);
   });
 });
+
+describe('спецификация: properties', () => {
+  const paramsOf = (path: string): Schema[] => (spec.paths as Schema)[path].get.parameters;
+  const shownOf = (path: string) => paramsOf(path).find((param) => param.name === 'properties');
+
+  it('параметр у чтения записей — массив кодов свойств через запятую', () => {
+    ['/catalog/products/items', '/catalog/products/items/{idOrCode}', '/catalog/products/items/external/{externalId}'].forEach(
+      (path) =>
+        expect(shownOf(path)).toMatchObject({
+          in: 'query',
+          style: 'form',
+          explode: false,
+          schema: { type: 'array', items: { enum: ['color'] } },
+        }),
+    );
+  });
+
+  it('у фасетов его нет', () => expect(shownOf('/catalog/products/facets')).toBeUndefined());
+
+  it('у страницы по адресу — тоже', () => {
+    const pages = FIXED_LISTS.find((list) => list.listKey === 'pages')!;
+    const withPages = buildSpec({ serverUrl: 'http://site/api/v1', siteName: 'Сайт', lists: [{ list: pages, properties: [] }] }) as Schema;
+    const param = withPages.paths['/pages/by-url'].get.parameters.find((item: Schema) => item.name === 'properties');
+    expect(param.schema).toEqual({ type: 'array', items: { type: 'string' } });
+  });
+});

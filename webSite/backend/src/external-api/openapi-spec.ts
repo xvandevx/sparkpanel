@@ -207,6 +207,25 @@ function expandParams(properties: ApiPropertyDef[], targets: ExpandTargets): Sch
   ];
 }
 
+/**
+ * `properties` — какие свойства отдать, тоже массив кодов через запятую. Есть
+ * всегда: пустой `properties=` — запись без свойств, это осмысленно и у списка без них.
+ */
+function shownParam(properties: ApiPropertyDef[]): Schema {
+  const codes = properties.map((property) => property.code);
+  return {
+    ...query(
+      'properties',
+      { type: 'array', items: codes.length > 0 ? { type: 'string', enum: codes } : { type: 'string' } },
+      'Какие свойства отдать: в `properties` записи — только эти коды; пустой — ни одного, не задан — все. ' +
+        'Поля записи (`id`, `name`…) — всегда. Отбор и сортировку не меняет: фильтровать и сортировать можно и по невыбранным. ' +
+        '`expand` — только среди выбранных',
+    ),
+    style: 'form',
+    explode: false,
+  };
+}
+
 const DOMAIN_PARAM = query('domain', { type: 'string', examples: ['ekb.farkop.ru'] }, 'Домен: мультидоменные свойства — его значением. Без него — общим');
 
 /** Параметры фильтра: по одному на свойство, у числа — два. */
@@ -310,6 +329,7 @@ const TYPES_TAG = 'Контент · Типы контента';
 function listPaths(spec: SpecList, targets: ExpandTargets): Record<string, Schema> {
   const { list, properties } = spec;
   const expand = expandParams(properties, targets);
+  const shown = shownParam(properties);
   const tag = tagOf(list);
   const opId = list.path.replace(/^\//, '').replace(/[^a-zA-Z0-9]+/g, '_');
   const isMultiDomain = properties.some((property) => property.isMultiDomain);
@@ -325,7 +345,7 @@ function listPaths(spec: SpecList, targets: ExpandTargets): Record<string, Schem
         operationId: `${opId}_items`,
         summary: `${list.name} — записи`,
         description:
-          'Записи со всеми свойствами. Отдаются только активные опубликованные записи. ' +
+          'Записи со всеми свойствами или только выбранными в `properties`. Отдаются только активные опубликованные записи. ' +
           'Без `page` и `pageSize` — все записи одним ответом; с ними — страница.',
         parameters: [
           query('page', { type: 'integer', minimum: 1, default: 1 }, 'Номер страницы, с 1'),
@@ -341,6 +361,7 @@ function listPaths(spec: SpecList, targets: ExpandTargets): Record<string, Schem
           ...(list.fields.includes('parentId')
             ? [query('parentId', { type: 'string' }, 'Только дети этой записи; `root` — записи верхнего уровня')]
             : []),
+          shown,
           ...expand,
           ...domain,
         ],
@@ -373,7 +394,7 @@ function listPaths(spec: SpecList, targets: ExpandTargets): Record<string, Schem
         operationId: `${opId}_item`,
         summary: `${list.name} — запись`,
         description: 'Одна запись по номеру или символьному коду.',
-        parameters: [ID_OR_CODE_PARAM, ...expand, ...domain],
+        parameters: [ID_OR_CODE_PARAM, shown, ...expand, ...domain],
         responses: { ...ok('Запись', ref(list.schema)), ...notFound },
       },
       patch: writeOperation({
@@ -400,7 +421,7 @@ function listPaths(spec: SpecList, targets: ExpandTargets): Record<string, Schem
         operationId: `${opId}_item_external`,
         summary: `${list.name} — запись по внешнему ID`,
         description: 'Одна запись по внешнему ID — номеру в системе-источнике.',
-        parameters: [EXTERNAL_ID_PARAM, ...expand, ...domain],
+        parameters: [EXTERNAL_ID_PARAM, shown, ...expand, ...domain],
         responses: { ...ok('Запись', ref(list.schema)), ...notFound },
       },
       put: writeOperation({
@@ -510,6 +531,7 @@ function extraPaths(lists: SpecList[]): Record<string, Schema> {
         description: 'Страница по полному адресу на сайте — то, что нужно роутеру сайта.',
         parameters: [
           query('url', { type: 'string', examples: ['/about'] }, 'Адрес страницы', true),
+          shownParam(pages.properties),
           ...(pages.properties.some((property) => property.isMultiDomain) ? [DOMAIN_PARAM] : []),
         ],
         responses: { ...ok('Страница', ref(PAGES_API.schema)), ...notFound },
@@ -540,6 +562,8 @@ const INTRO = `Данные сайта из SparkPanel: чтение для са
 **Запись.** Создать — \`POST /items\`, изменить — \`PATCH /items/{idOrCode}\`, удалить — \`DELETE\`. Интеграции удобнее внешний ID — номер записи в её системе: \`PUT /items/external/{externalId}\` заводит запись или правит существующую, \`POST /items/batch\` делает то же пакетом до ${BATCH_LIMIT} записей. Тело — \`{ fields, properties }\`: свойства по коду, «Список» — кодом или номером варианта, привязка — номером, кодом или \`{ "externalId": "…" }\`, файл — номером загруженного файла. \`null\` стирает значение, неприсланное не трогается. Записанное сразу публикуется; проверки и журнал — те же, что в панели.
 
 **Свойства** приходят объектом \`properties\` по коду свойства: «Список» — кодом варианта, файл и изображение — объектом \`File\` (внешний — с \`isExternal\`), привязка — объектом \`Link\`. Скрытые свойства не отдаются.
+
+**Только нужные свойства:** \`properties=код,код\` у чтения записей — в \`properties\` записи приходят только эти свойства (поля записи — всегда), и панель читает значения только их. Пустой \`properties=\` — запись без свойств.
 
 **Связи:** \`expand=код,код\` у \`/items\` и \`/items/{idOrCode}\` — привязки этих свойств приходят записями целиком, на один уровень. Какие коды можно, сказано у метода.
 

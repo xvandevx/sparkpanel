@@ -68,14 +68,14 @@ WHERE externalId IS NOT NULL` — пустые не мешают друг дру
 
 | Метод | Параметры | Ответ |
 |-------|-----------|-------|
-| `GET …/items` | `page`, `pageSize` (любое целое ≥ 1; без `page` и `pageSize` — все записи одним ответом, только с `page` — по 20), `search`, `filter[код]`, `sort`, `order`, `parentId` (номер или `root`), `expand`, `domain` | `{ items, total, page, pageSize }` |
-| `GET …/items/{idOrCode}` | `expand`, `domain` | запись; 404 |
-| `GET …/items/external/{externalId}` | `expand`, `domain` | запись по внешнему ID; 404 |
+| `GET …/items` | `page`, `pageSize` (любое целое ≥ 1; без `page` и `pageSize` — все записи одним ответом, только с `page` — по 20), `search`, `filter[код]`, `sort`, `order`, `parentId` (номер или `root`), `properties`, `expand`, `domain` | `{ items, total, page, pageSize }` |
+| `GET …/items/{idOrCode}` | `properties`, `expand`, `domain` | запись; 404 |
+| `GET …/items/external/{externalId}` | `properties`, `expand`, `domain` | запись по внешнему ID; 404 |
 | `GET …/properties` | — | `[{ code, name, hint, type, isMultiple, isMultiDomain, options? }]` |
 | `GET …/facets` | `search`, `filter[код]`, `domain` | `{ код: { type: 'list', values: [{ value, label, count }] } \| { type: 'number', min, max } \| { type: 'content-link', values: [{ list, id, name, count }] } }` |
 
 Ещё: `GET /contents` — типы контента `[{ code, name, path, total }]`;
-`GET /pages/by-url?url=&domain=` — страница по полному адресу (слэш в конце не важен);
+`GET /pages/by-url?url=&properties=&domain=` — страница по полному адресу (слэш в конце не важен);
 `GET /domains/by-host?host=` — домен по хосту; `GET /openapi.json` — спецификация.
 
 **Запись в ответе**: поля раздела (`id`, `externalId` — `null`, если не задан, `code`,
@@ -92,6 +92,24 @@ WHERE externalId IS NOT NULL` — пустые не мешают друг дру
 | привязка к записям и к типу контента | `{ list, id, name }`; с `expand` — связанная запись целиком (ниже) |
 | таблица | `string[][]` |
 | мультидоменное | значение для `domain` (уникальное домена сильнее общего, «кроме» — `null`); без `domain` — общее |
+
+**Выбор свойств** `properties=filter_code,image` — коды свойств через запятую: в `properties`
+записи приходят только они, в порядке настроек списка; поля раздела — всегда. Не задан —
+все свойства, как раньше; пустой `properties=` — `properties: {}` (нужны только номера,
+коды и названия). Есть у `items`, `items/{idOrCode}`, `items/external/{externalId}`
+и `pages/by-url`; у `facets` и записи — нет.
+
+- Значения, файлы и названия привязок читаются **только для выбранных** свойств
+  (`ExternalApiService.load` → `Loaded.shown`; по нему `valuesOf`, `contextOf`, `recordOf`),
+  а не обрезаются в ответе.
+- Отбор и сортировка от выбора не зависят: `filter[…]` и `sort` берут любое отдаваемое
+  свойство, выбранное или нет.
+- Неизвестный код — 400 со всеми такими кодами сразу («properties: нет свойств «a», «b»»);
+  скрытое свойство для API такое же неизвестное.
+- `expand` — только среди выбранных: `expand=brand&properties=price` — 400 («expand:
+  «brand» нет в properties»). Внутри раскрытой записи — все её свойства: выбора свойств
+  связанной записи нет.
+- Мультидоменные свойства и `domain` — как без выбора.
 
 **Фильтр** `filter[код]`: «Список» — коды вариантов через запятую; привязка — номера записей;
 число — `filter[код][gte]` / `[lte]` (или точное значение); строка, текст, HTML, код JavaScript, JSON — подстрока.
@@ -231,7 +249,10 @@ WHERE externalId IS NOT NULL` — пустые не мешают друг дру
   свойств его не двигает (в таблице админки «Изменено» учитывает и её).
 - Данные сайта общие: ключ читает все, чей бы он ни был; пишет — от имени создателя.
 - Спецификация (`openapi-spec.ts`) строится из тех же настроек, что и ответы: завели
-  свойство или тип контента — оно сразу в документации. Параметр `expand` у `items`
+  свойство или тип контента — оно сразу в документации. Параметр `properties` у `items`,
+  `items/{idOrCode}`, `items/external/{externalId}` и `pages/by-url` — тоже массив кодов
+  через запятую, с перечнем отдаваемых свойств списка (у списка без свойств — просто
+  строки); схема записи от него не меняется. Параметр `expand` у `items`
   и `items/{idOrCode}` — массив кодов (`style: form`, `explode: false`, то есть через
   запятую) с перечнем раскрываемых привязок списка; у такой привязки схема значения —
   `Link` или схема записи её списка (у типа контента — `ContentType`). Меню — группы `x-tagGroups`:

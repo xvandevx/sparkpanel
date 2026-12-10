@@ -8,6 +8,7 @@ import {
   facetOf,
   parseApiFilters,
   parseExpand,
+  parseShown,
   type ApiPropertyDef,
   type ValueContext,
 } from './external-values';
@@ -126,6 +127,31 @@ describe('parseExpand', () => {
     expect(() => parseExpand('nope', properties, targets)).toThrow(BadRequestException);
     expect(() => parseExpand('brand', properties, targets)).toThrow(BadRequestException);
     expect(() => parseExpand('role', properties, targets)).toThrow(BadRequestException);
+  });
+
+  it('с выбором properties — раскрывают только выбранное', () => {
+    expect(parseExpand('categories', properties, targets, [categories])).toEqual([categories]);
+    expect(() => parseExpand('type', properties, targets, [categories])).toThrow('expand: «type» нет в properties');
+    expect(() => parseExpand('type', properties, targets, [])).toThrow(BadRequestException);
+  });
+});
+
+describe('parseShown', () => {
+  const properties = [brand, price, categories, photo];
+
+  it('не задан — все свойства, как без параметра', () => expect(parseShown(undefined, properties)).toBe(properties));
+
+  it('коды через запятую — только они, в порядке настроек; пробелы и повторы не мешают', () =>
+    expect(parseShown(' photo,price , photo', properties)).toEqual([price, photo]));
+
+  it('пустой — ни одного свойства', () => {
+    expect(parseShown('', properties)).toEqual([]);
+    expect(parseShown(' , ', properties)).toEqual([]);
+  });
+
+  it('неизвестные коды — 400 со всеми сразу; скрытого в отдаваемых нет — он тоже неизвестный', () => {
+    expect(() => parseShown('price,nope,secret', properties)).toThrow('properties: нет свойств «nope», «secret»');
+    expect(() => parseShown('nope', properties)).toThrow(BadRequestException);
   });
 });
 

@@ -66,7 +66,7 @@ export class ExternalApiController {
 
   @Get('pages/by-url')
   pageByUrl(@Req() req: Request, @Query() query: PageByUrlQueryDto) {
-    return this.api.pageByUrl(query.url, query.domain, originOf(req));
+    return this.api.pageByUrl(query, originOf(req));
   }
 
   @Get('domains/by-host')

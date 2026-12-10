@@ -486,7 +486,7 @@ Swagger на `/api/docs`.
   `items`, `items/{idOrCode}`, `items/external/{externalId}`, `properties`, `facets`; списки — `/pages`,
   `/contents/{код типа}`, `/catalog/products`, `/catalog/categories`, `/domains`
   (`api-lists.ts`). Свойства — объектом по коду, «Список» — кодом варианта, скрытые —
-  никогда; `filter[код]` переводит в поля общего отбора `external-values.ts`, отбор и фасеты —
+  никогда; `properties=код,код` — только выбранные (и читаются из базы только они); `filter[код]` переводит в поля общего отбора `external-values.ts`, отбор и фасеты —
   `RecordsService` (у больших списков — запросом к базе, фасеты — `GROUP BY`); значения
   читаются только у записей страницы.
   **Спецификацию OpenAPI сервер собирает из настроек списков** (`openapi-spec.ts`,

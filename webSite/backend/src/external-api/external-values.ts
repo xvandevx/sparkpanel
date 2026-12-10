@@ -167,12 +167,41 @@ export function apiValue(property: ApiPropertyDef, value: unknown, context: Valu
 export const isExpandable = (property: ApiPropertyDef, targets: { has(listKey: string): boolean }): boolean =>
   isLinkType(property.type) && targets.has(linkListOf(property));
 
-/** `expand=categories,brand` — в раскрываемые свойства. Непонятное — 400, как у фильтра. */
-export function parseExpand(raw: string | undefined, properties: ApiPropertyDef[], targets: ReadonlySet<string>): ApiPropertyDef[] {
-  const codes = Array.from(new Set((raw ?? '').split(',').map((code) => code.trim()).filter((code) => code !== '')));
-  return codes.map((code) => {
+/** Коды через запятую — без пробелов, пустых и повторов. */
+const codesOf = (raw: string): string[] =>
+  Array.from(new Set(raw.split(',').map((code) => code.trim()).filter((code) => code !== '')));
+
+/**
+ * `properties=price,quantity` — какие свойства отдать в записи. Не задан — все;
+ * пустой — ни одного. Порядок — как в настройках списка, а не как в запросе.
+ * Неизвестный код — 400 со всеми такими кодами; скрытого свойства в `properties`
+ * нет, поэтому оно для API такое же неизвестное.
+ */
+export function parseShown(raw: string | undefined, properties: ApiPropertyDef[]): ApiPropertyDef[] {
+  if (raw === undefined) return properties;
+  const codes = new Set(codesOf(raw));
+  const unknown = Array.from(codes).filter((code) => !properties.some((property) => property.code === code));
+  if (unknown.length > 0) {
+    throw new BadRequestException(`properties: нет свойств ${unknown.map((code) => `«${code}»`).join(', ')}`);
+  }
+  return properties.filter((property) => codes.has(property.code));
+}
+
+/**
+ * `expand=categories,brand` — в раскрываемые свойства. Непонятное — 400, как у фильтра.
+ * Раскрывают только отдаваемое (`shown`, выбор `properties`): раскрыть свойство,
+ * которого в ответе нет, некуда.
+ */
+export function parseExpand(
+  raw: string | undefined,
+  properties: ApiPropertyDef[],
+  targets: ReadonlySet<string>,
+  shown: ApiPropertyDef[] = properties,
+): ApiPropertyDef[] {
+  return codesOf(raw ?? '').map((code) => {
     const property = properties.find((item) => item.code === code);
     if (!property) throw new BadRequestException(`Нет свойства «${code}»`);
+    if (!shown.includes(property)) throw new BadRequestException(`expand: «${code}» нет в properties`);
     if (!isLinkType(property.type)) throw new BadRequestException(`«${code}» не привязка: раскрывают только привязки`);
     if (!isExpandable(property, targets)) throw new BadRequestException(`«${code}» привязано к списку, которого нет в API`);
     return property;
